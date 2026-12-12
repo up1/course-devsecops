@@ -1,6 +1,7 @@
 # Course DevSecOps
 
 This course covers the principles and practices of DevSecOps, integrating security into the DevOps workflow.
+* [Outline](https://github.com/up1/training-courses/wiki/DevSecOps-Securing-CICD-Pipeline)
 
 ## Course Objectives
 
