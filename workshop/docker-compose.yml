@@ -1,0 +1,63 @@
+# Development + CI stack:  docker compose up -d --build
+# API tests:               docker compose --profile test run --rm newman
+name: ${COMPOSE_PROJECT_NAME:-tasks}
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${DB_NAME:?set DB_NAME in .env}
+      MYSQL_USER: ${DB_USER:?set DB_USER in .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+    # No "ports:" on purpose: the database is only reachable from the app.
+
+  app:
+    build: ./app
+    image: ${APP_IMAGE:-tasks-api:dev}
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      API_KEY: ${API_KEY:?set API_KEY in .env}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  newman:
+    image: postman/newman:alpine
+    profiles: ["test"]
+    depends_on:
+      app:
+        condition: service_started
+    volumes:
+      - ./postman:/etc/newman:ro
+      - ./reports:/reports
+    entrypoint: ["newman"]
+    command:
+      - run
+      - tasks-api.postman_collection.json
+      - -e
+      - local.postman_environment.json
+      - --env-var
+      - baseUrl=http://app:3000
+      - --env-var
+      - apiKey=${API_KEY}
+      - -r
+      - cli,junit
+      - --reporter-junit-export
+      - /reports/newman-junit.xml
+
+volumes:
+  dbdata:
