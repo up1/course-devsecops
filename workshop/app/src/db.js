@@ -5,6 +5,9 @@ const mysql = require('mysql2/promise');
 function createPool(dbConfig) {
   return mysql.createPool({
     ...dbConfig,
+    // MySQL 8.4 (caching_sha2_password) without TLS needs the server's public key.
+    // OK on the private compose network; use TLS if the DB is on an untrusted network.
+    allowPublicKeyRetrieval: true,
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
