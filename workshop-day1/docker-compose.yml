@@ -1,0 +1,88 @@
+# cp .env.example .env   (then change the values)
+# docker compose up -d --build --wait
+name: workshop-day1
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  nginx:
+    <<: *hardening
+    build: ./nginx
+    tmpfs: [/tmp]
+    ports:
+      # Plain HTTP, so reachable from this machine only.
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
+    networks: [frontend]
+    depends_on:
+      authentication-service:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+
+  authentication-service:
+    <<: *hardening
+    build: ./authentication-service
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${POSTGRES_DB:?set in .env}
+      DB_USER: auth_service
+      DB_PASSWORD: ${AUTH_DB_PASSWORD:?set in .env}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set in .env}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-1800}
+    networks: [frontend, backend]
+    depends_on: &datastores
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  product-service:
+    <<: *hardening
+    build: ./product-service
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${POSTGRES_DB:?set in .env}
+      DB_USER: product_service
+      DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?set in .env}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set in .env}
+    networks: [frontend, backend]
+    depends_on: *datastores
+
+  redis:
+    <<: *hardening
+    build: ./redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set in .env}
+    tmpfs: [/data]
+    networks: [backend]
+
+  postgres:
+    build: ./postgres
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?set in .env}
+      PRODUCT_DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?set in .env}
+      DEMO_USERNAME: ${DEMO_USERNAME:?set in .env}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+
+networks:
+  frontend:
+  # No route to the outside: only the two services can reach the data stores.
+  backend:
+    internal: true
+
+volumes:
+  pgdata:
