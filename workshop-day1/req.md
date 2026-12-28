@@ -27,3 +27,19 @@
 - Redis
 - PostgreSQL database
 - Docker compose
+
+# Project structure
+```
+nginx
+ - Dockerfile
+authentication-service
+ - Dockerfile
+product-service
+ - Dockerfile
+redis
+ - Dockerfile
+postgres
+ - Dockerfile
+docker-compose.yml
+.env
+```
