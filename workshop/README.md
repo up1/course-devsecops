@@ -13,3 +13,24 @@ Check URL=http://localhost:3000/health
 ```
 $docker compose up newman --build
 ```
+
+## 3. Security scans
+### 3.1 Gitleaks
+```
+$gitleaks detect --source . --config .gitleaks.toml --redact
+```
+
+### 3.2 Trivy
+```
+$trivy fs --security-checks vuln .
+```
+
+### 3.3 Docker image scan
+```
+$trivy image <your-docker-image>
+
+$trivy config app --severity HIGH,CRITICAL
+
+$docker build -t tasks-api:scan app
+$trivy image --severity HIGH,CRITICAL --ignore-unfixed tasks-api:scan
+```

@@ -1,0 +1,13 @@
+# Extends the default gitleaks ruleset.
+title = "workshop gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known-safe placeholders"
+paths = [
+  '''\.env\.example$''',
+  '''exercises/.*''',
+  '''workshop/.*\.md$''',
+]
